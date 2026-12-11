@@ -43,6 +43,15 @@
       inputs.treefmt-nix.follows = "treefmt-nix";
       inputs.mangopkgs.follows = "mangopkgs";
     };
+
+    mangonix = {
+      url = "github:UnstoppableMango/nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.flake-parts.follows = "flake-parts";
+      inputs.treefmt-nix.follows = "treefmt-nix";
+      inputs.gomod2nix.follows = "gomod2nix";
+      inputs.systems.follows = "systems";
+    };
   };
 
   outputs =
@@ -50,6 +59,7 @@
     flake-parts.lib.mkFlake { inherit inputs; } {
       systems = import inputs.systems;
       imports = with inputs; [
+        mangonix.flakeModules.ci
         systems.flakeModule or { }
         treefmt-nix.flakeModule
       ];
