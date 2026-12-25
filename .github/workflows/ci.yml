@@ -43,5 +43,16 @@ jobs:
       - uses: DeterminateSystems/magic-nix-cache-action@84c0677f58dcedf3b91f8223ce36a9ea5b3c84b7 # v15
 
       - run: nix flake check
+
+      # The patches under gen/ come from `go mod tidy`, which needs the network,
+      # so a sandboxed flake check can't regenerate them.
+      - name: Check generated files are current
+        run: |
+          nix develop -c make -B generate
+          if ! git diff --exit-code; then
+            echo "::error::Generated files are stale. Run 'make -B generate' and commit the result."
+            exit 1
+          fi
+
       - run: nix build .#
       - run: make test

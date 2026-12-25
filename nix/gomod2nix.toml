@@ -226,12 +226,12 @@ schema = 3
     hash = 'sha256-7xRNdrSnjwAW8HgSjqYKM/0ZyF5x+bEgjza/xVrdI9M='
 
   [mod.'github.com/pb33f/jsonpath']
-    version = 'v0.8.4'
-    hash = 'sha256-gESUUZLFMinIXQIyE//g6EVGED3ZuU/ud913bUL0TJ8='
+    version = 'v0.8.5'
+    hash = 'sha256-wlYda8FDl1FtKaHWmtJXT05VpI/ar56UBqk40XVNSuY='
 
   [mod.'github.com/pb33f/libopenapi']
-    version = 'v0.41.7'
-    hash = 'sha256-VmbqrjFTeI0oHKqZoqiYtN4e7ORY7SbOz0WYsP189c4='
+    version = 'v0.42.4'
+    hash = 'sha256-cOMFwkgdT/tbu83rsYNNliqkRgFQuFMkT4HuB9dpf8o='
 
   [mod.'github.com/pb33f/ordered-map/v2']
     version = 'v2.3.2'
