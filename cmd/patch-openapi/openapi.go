@@ -204,7 +204,27 @@ func flattenRequestBody(rb *v3.RequestBody) {
 	}
 	for pair := rb.Content.First(); pair != nil; pair = pair.Next() {
 		flattenMediaType(pair.Value())
+		dropReadOnly(pair.Value())
 	}
+}
+
+// dropReadOnly removes readOnly properties from a request body, so the
+// generator sees them only in responses and makes them computed-only
+// attributes (ADR 0004). The schema is copied because a body can share its
+// properties with the component a response refers to.
+func dropReadOnly(m *v3.MediaType) {
+	if m == nil || m.Schema == nil || m.Schema.Schema() == nil || m.Schema.Schema().Properties == nil {
+		return
+	}
+	schema := *m.Schema.Schema()
+	writable := orderedmap.New[string, *highbase.SchemaProxy]()
+	for p := schema.Properties.First(); p != nil; p = p.Next() {
+		if s := p.Value().Schema(); s == nil || s.ReadOnly == nil || !*s.ReadOnly {
+			writable.Set(p.Key(), p.Value())
+		}
+	}
+	schema.Properties = writable
+	m.Schema = highbase.CreateSchemaProxy(&schema)
 }
 
 func flattenParameter(p *v3.Parameter) {
@@ -233,6 +253,35 @@ func flattenResponse(r *v3.Response) {
 	if r.Content != nil {
 		for pair := r.Content.First(); pair != nil; pair = pair.Next() {
 			flattenMediaType(pair.Value())
+			unwrapData(pair.Value())
+		}
+	}
+}
+
+// unwrapData replaces a response's envelope with the object in its `data`
+// property, so the generator reads the model's fields, the readOnly ones
+// included, rather than the envelope's.
+func unwrapData(m *v3.MediaType) {
+	if m == nil || m.Schema == nil || m.Schema.Schema() == nil || m.Schema.Schema().Properties == nil {
+		return
+	}
+	data := m.Schema.Schema().Properties.GetOrZero("data")
+	if data == nil {
+		return
+	}
+	if flat := flattenProxy(data); flat != nil {
+		data = flat
+	}
+	s := data.Schema()
+	if s == nil || s.Properties == nil {
+		return
+	}
+	m.Schema = data
+	// A default on a readOnly field would become the planned value of an
+	// attribute that only pfSense sets.
+	for p := s.Properties.First(); p != nil; p = p.Next() {
+		if ps := p.Value().Schema(); ps != nil && ps.ReadOnly != nil && *ps.ReadOnly {
+			ps.Default = nil
 		}
 	}
 }

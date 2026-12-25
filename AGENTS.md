@@ -41,9 +41,9 @@ Single Go module at repo root; CLI tools live in `cmd/`.
 1. **`nix/tools.nix`** — builds CLI tools from `cmd/` (`patch-openapi`, `gen-config`, `gen-main`, `slurp-source`, `patch-provider`); `slurp-source` fetches `config.go` from upstream HashiCorp repo (do not edit `internal/config/config.go` manually).
 2. **`nix/openapi.nix`** — fetches pfSense REST API OpenAPI JSON from GitHub releases; runs `patch-openapi` to flatten `allOf` entries, producing a spec compatible with the HashiCorp generator.
 3. **`nix/provider-spec.nix`** — runs `gen-config` then calls `a2b`'s `genProviderSpec` (wraps `tfplugingen-openapi`) to produce `schema.json`.
-4. **`nix/provider-src.nix`** — calls `a2b`'s `genProvider` + `scaffold` (wraps `tfplugingensdk`) with the checked-in `gen/schema.json` to produce generated provider Go source; `nix/default.nix` compiles it into the final provider binary.
+4. **`nix/provider-src.nix`** — calls `a2b`'s `genProvider` + `scaffold` (wraps `tfplugingensdk`) with the checked-in `gen/schema.json` to produce the provider's schemas and its scaffold, which `patch-provider` fills in and to which it adds `internal/client`, the request code every resource shares; `nix/default.nix` compiles it into the final provider binary.
 
-The pipeline is split at `schema.json` to avoid import-from-derivation: `provider-src.nix` reads the schema at evaluation time to scaffold one package per resource, and `nix/default.nix` reads the provider's `gomod2nix.toml`, so both are committed under `gen/` rather than read out of a derivation, along with the `go.mod.patch` applied to the generated source.
+The pipeline is split at `schema.json` to avoid import-from-derivation: the provider source is generated from the committed schema, and `nix/default.nix` reads the provider's `gomod2nix.toml` at evaluation time, so both are committed under `gen/` rather than read out of a derivation, along with the `go.mod.patch` applied to the generated source.
 Everything in `gen/` is written by `make generate`; do not edit it by hand. The `schema` flake check fails when the committed `gen/schema.json` differs from what `nix/provider-spec.nix` produces.
 
 ### Go code roles
@@ -51,10 +51,10 @@ Everything in `gen/` is written by `make generate`; do not edit it by hand. The 
 | Path                        | Purpose                                                                                                                                             |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `cmd/patch-openapi/`        | Flattens `allOf` schemas in OpenAPI doc via `libopenapi`                                                                                            |
-| `cmd/gen-config/`           | Builds `config.Config` from OpenAPI model and writes YAML                                                                                           |
+| `cmd/gen-config/`           | Builds `config.Config` from OpenAPI model and writes YAML; `resources/` declares each resource's endpoints, Key and create-only fields              |
 | `cmd/gen-main/`             | Generates `main.go` for the provider binary                                                                                                         |
 | `cmd/slurp-source/`         | Extracts `config.go` from upstream HashiCorp repo using Go's AST                                                                                    |
-| `cmd/patch-provider/`       | Patches the scaffolded provider Go source                                                                                                           |
+| `cmd/patch-provider/`       | Patches the scaffolded provider Go source and writes `client.go.tmpl`, the CRUD code every resource shares, into it                                 |
 | `internal/config/config.go` | **Generated** — copied from `hashicorp/terraform-plugin-codegen-openapi`; defines `Config`, `Resource`, `DataSource`, `OpenApiSpecLocation` structs |
 | `mock/`                     | Mock pfSense HTTP server for integration tests                                                                                                      |
 | `test/`                     | Integration tests                                                                                                                                   |
@@ -68,7 +68,7 @@ Everything in `gen/` is written by `make generate`; do not edit it by hand. The 
 
 ### Adding a new resource
 
-Edit `cmd/gen-config/config.go` → `ConfigFor()` to add an entry to the `Resources` map with the appropriate OpenAPI path/method for each CRUD operation. Then run `make generate` and commit `gen/`, which the provider build reads.
+Add an entry to `All` in `cmd/gen-config/resources/resources.go` with the resource's Singular and Plural endpoints, its Key and its create-only fields. Then run `make generate` and commit `gen/`, which the provider build reads.
 
 ## Agent skills
 

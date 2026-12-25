@@ -8,6 +8,7 @@ import (
 	"github.com/pb33f/libopenapi"
 	v3 "github.com/pb33f/libopenapi/datamodel/high/v3"
 	"github.com/unmango/go/world"
+	"github.com/unstoppablemango/terraform-provider-pfsense/cmd/gen-config/resources"
 	"github.com/unstoppablemango/terraform-provider-pfsense/internal/config"
 	"gopkg.in/yaml.v3"
 )
@@ -60,21 +61,21 @@ func GenerateConfig(ctx context.Context, src, dest string) error {
 
 func ConfigFor(ctx context.Context, doc *v3.Document) (*config.Config, error) {
 	cfg := &config.Config{
-		Provider: config.Provider{
-			Name: "pfsense",
-		},
-		Resources: map[string]config.Resource{
-			"firewall_rule": {
-				Create: &config.OpenApiSpecLocation{
-					Path:   "/api/v2/firewall/rule",
-					Method: "POST",
-				},
-				Read: &config.OpenApiSpecLocation{
-					Path:   "/api/v2/firewall/rule",
-					Method: "GET",
-				},
-			},
-		},
+		Provider:  config.Provider{Name: "pfsense"},
+		Resources: map[string]config.Resource{},
+	}
+	for name, r := range resources.All {
+		at := func(method string) *config.OpenApiSpecLocation {
+			return &config.OpenApiSpecLocation{Path: r.Path, Method: method}
+		}
+		cfg.Resources[name] = config.Resource{
+			Create: at("POST"),
+			Read:   at("GET"),
+			Update: at("PATCH"),
+			Delete: at("DELETE"),
+			// The resource id is the Key, not the API id (ADR 0004)
+			SchemaOptions: config.SchemaOptions{Ignores: []string{"id"}},
+		}
 	}
 
 	return cfg, nil
