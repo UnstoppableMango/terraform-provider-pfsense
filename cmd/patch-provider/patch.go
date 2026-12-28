@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	_ "embed"
 	"fmt"
 	"go/ast"
 	"go/format"
@@ -15,6 +16,7 @@ import (
 	providerspec "github.com/hashicorp/terraform-plugin-codegen-spec/provider"
 	specschema "github.com/hashicorp/terraform-plugin-codegen-spec/schema"
 	"github.com/hashicorp/terraform-plugin-codegen-spec/spec"
+	"github.com/unstoppablemango/terraform-provider-pfsense/cmd/gen-config/resources"
 	"golang.org/x/tools/go/ast/astutil"
 )
 
@@ -23,74 +25,19 @@ type replacement struct {
 	body       string
 }
 
-const clientGo = `package client
-
-import (
-	"bytes"
-	"context"
-	"encoding/json"
-	"fmt"
-	"net/http"
-)
-
-// Config holds connection details for the pfSense REST API.
-type Config struct {
-	Host     string
-	Username string
-	Password string
-	HTTP     *http.Client
-}
-
-type authResponse struct {
-	Data struct {
-		Token string ` + "`" + `json:"token"` + "`" + `
-	} ` + "`" + `json:"data"` + "`" + `
-}
-
-func (c *Config) httpClient() *http.Client {
-	if c.HTTP != nil {
-		return c.HTTP
-	}
-	return http.DefaultClient
-}
-
-// GetJWT exchanges username/password for a JWT from the pfSense auth endpoint.
-func (c *Config) GetJWT(ctx context.Context) (string, error) {
-	body, err := json.Marshal(map[string]string{
-		"username": c.Username,
-		"password": c.Password,
-	})
-	if err != nil {
-		return "", err
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.Host+"/api/v2/auth/jwt", bytes.NewReader(body))
-	if err != nil {
-		return "", err
-	}
-	req.Header.Set("Content-Type", "application/json")
-	resp, err := c.httpClient().Do(req)
-	if err != nil {
-		return "", err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("auth failed: %s", resp.Status)
-	}
-	var ar authResponse
-	if err := json.NewDecoder(resp.Body).Decode(&ar); err != nil {
-		return "", err
-	}
-	if ar.Data.Token == "" {
-		return "", fmt.Errorf("auth failed: empty token in response")
-	}
-	return ar.Data.Token, nil
-}
-`
+//go:embed client.go.tmpl
+var clientGo []byte
 
 func Patch(providerFile, schemaFile string) error {
 	s, err := ParseSchema(schemaFile)
 	if err != nil {
 		return fmt.Errorf("parse schema: %w", err)
+	}
+
+	for _, r := range s.Resources {
+		if _, ok := resources.All[r.Name]; !ok {
+			return fmt.Errorf("resource %s is not declared in cmd/gen-config/resources", r.Name)
+		}
 	}
 
 	src, err := os.ReadFile(providerFile)
@@ -166,7 +113,7 @@ func Patch(providerFile, schemaFile string) error {
 	if err := os.MkdirAll("internal/client", 0o755); err != nil {
 		return fmt.Errorf("mkdir internal/client: %w", err)
 	}
-	return os.WriteFile("internal/client/client.go", []byte(clientGo), 0o644)
+	return os.WriteFile("internal/client/client.go", clientGo, 0o644)
 }
 
 func isPfsenseProviderMethod(fn *ast.FuncDecl) bool {
@@ -201,18 +148,21 @@ func generateMetadata() string {
 	return "\n\tresp.TypeName = \"pfsense\"\n\tresp.Version = Version\n"
 }
 
+const modulePath = "github.com/unstoppablemango/terraform-provider-pfsense/"
+
 func generateResources(s *spec.Specification) (string, map[string]string) {
 	if len(s.Resources) == 0 {
 		return "\n\treturn nil\n", nil
 	}
-	imports := map[string]string{}
+	imports := map[string]string{modulePath + "internal/client": ""}
 	var b strings.Builder
 	b.WriteString("\n\treturn []func() resource.Resource{\n")
 	for _, r := range s.Resources {
-		pkg := "resource_" + r.Name + "_resource"
-		constructor := "New" + toPascalCase(r.Name) + "Resource"
-		fmt.Fprintf(&b, "\t\t%s.%s,\n", pkg, constructor)
-		imports["github.com/unstoppablemango/terraform-provider-pfsense/"+pkg] = ""
+		pkg := "resource_" + r.Name
+		// client.Spec has the fields of resources.Resource
+		decl := strings.Replace(fmt.Sprintf("%#v", resources.All[r.Name]), "resources.Resource", "client.Spec", 1)
+		fmt.Fprintf(&b, "\t\tclient.NewResource(%q, %s.%sResourceSchema, %s),\n", r.Name, pkg, toPascalCase(r.Name), decl)
+		imports[modulePath+pkg] = ""
 	}
 	b.WriteString("\t}\n")
 	return b.String(), imports
@@ -280,7 +230,8 @@ func generateConfigure() (string, map[string]string) {
 		Host:     host.ValueString(),
 		Username: username.ValueString(),
 		Password: password.ValueString(),
-		HTTP:     &http.Client{Timeout: 30 * time.Second},
+		// The REST API gives a synchronous apply up to 300 s
+		HTTP: &http.Client{Timeout: 5 * time.Minute},
 	}
 	resp.DataSourceData = cfg
 	resp.ResourceData = cfg

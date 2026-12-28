@@ -4,6 +4,7 @@ import (
 	"math"
 	"testing"
 
+	"github.com/pb33f/go-yaml"
 	"github.com/pb33f/libopenapi"
 	highbase "github.com/pb33f/libopenapi/datamodel/high/base"
 	v3 "github.com/pb33f/libopenapi/datamodel/high/v3"
@@ -90,6 +91,31 @@ func TestFlattenAllOfs(t *testing.T) {
 	}
 	if !existsA || !existsB {
 		t.Fatalf("expected required to contain both 'a' and 'b', got %v", merged.Required)
+	}
+}
+
+func TestReadOnlyFieldsAreComputedOnly(t *testing.T) {
+	readOnly := true
+	tracker := highbase.CreateSchemaProxy(&highbase.Schema{ReadOnly: &readOnly, Default: &yaml.Node{Value: "0"}})
+	model := &highbase.Schema{Properties: orderedmap.New[string, *highbase.SchemaProxy]()}
+	model.Properties.Set("descr", highbase.CreateSchemaProxy(&highbase.Schema{}))
+	model.Properties.Set("tracker", tracker)
+	envelope := &highbase.Schema{Properties: orderedmap.New[string, *highbase.SchemaProxy]()}
+	envelope.Properties.Set("data", highbase.CreateSchemaProxy(model))
+
+	request := &v3.MediaType{Schema: highbase.CreateSchemaProxy(model)}
+	dropReadOnly(request)
+	if props := request.Schema.Schema().Properties; props.Len() != 1 || props.GetOrZero("descr") == nil {
+		t.Fatalf("expected the request body to keep only descr, got %d properties", props.Len())
+	}
+
+	response := &v3.MediaType{Schema: highbase.CreateSchemaProxy(envelope)}
+	unwrapData(response)
+	if props := response.Schema.Schema().Properties; props.Len() != 2 {
+		t.Fatalf("expected the response to be the model with both fields, got %d properties", props.Len())
+	}
+	if tracker.Schema().Default != nil {
+		t.Fatal("expected the readOnly field to lose its default")
 	}
 }
 

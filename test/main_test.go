@@ -9,8 +9,10 @@ import (
 	"github.com/unstoppablemango/terraform-provider-pfsense/mock"
 )
 
+var srv *mock.Server
+
 func TestMain(m *testing.M) {
-	srv := mock.NewServer()
+	srv = mock.NewServer()
 	defer srv.Close()
 	if err := os.Setenv("PFSENSE_MOCK_URL", srv.URL); err != nil {
 		panic(err)

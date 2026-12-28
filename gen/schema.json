@@ -15,66 +15,6 @@
 						}
 					},
 					{
-						"name": "associated_rule_id",
-						"string": {
-							"computed_optional_required": "computed_optional",
-							"description": "The internal rule ID for the NAT rule associated with this rule.\u003cbr\u003e",
-							"validators": [
-								{
-									"custom": {
-										"imports": [
-											{
-												"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
-											}
-										],
-										"schema_definition": "stringvalidator.LengthBetween(0, 1024)"
-									}
-								}
-							]
-						}
-					},
-					{
-						"name": "created_by",
-						"string": {
-							"computed_optional_required": "computed_optional",
-							"default": {
-								"static": "@unknown IP (API)"
-							},
-							"description": "The username and IP of the user who originally created this firewall rule.\u003cbr\u003e",
-							"validators": [
-								{
-									"custom": {
-										"imports": [
-											{
-												"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
-											}
-										],
-										"schema_definition": "stringvalidator.LengthBetween(0, 1024)"
-									}
-								}
-							]
-						}
-					},
-					{
-						"name": "created_time",
-						"int64": {
-							"computed_optional_required": "computed_optional",
-							"description": "The unix timestamp of when this firewall rule was original created.\u003cbr\u003e",
-							"validators": [
-								{
-									"custom": {
-										"imports": [
-											{
-												"path": "github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
-											}
-										],
-										"schema_definition": "int64validator.AtLeast(0)"
-									}
-								}
-							]
-						}
-					},
-					{
 						"name": "defaultqueue",
 						"string": {
 							"computed_optional_required": "computed_optional",
@@ -469,25 +409,6 @@
 						}
 					},
 					{
-						"name": "tracker",
-						"int64": {
-							"computed_optional_required": "computed_optional",
-							"description": "The internal tracking ID for this firewall rule.\u003cbr\u003e",
-							"validators": [
-								{
-									"custom": {
-										"imports": [
-											{
-												"path": "github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
-											}
-										],
-										"schema_definition": "int64validator.AtLeast(0)"
-									}
-								}
-							]
-						}
-					},
-					{
 						"name": "type",
 						"string": {
 							"computed_optional_required": "required",
@@ -517,51 +438,45 @@
 						}
 					},
 					{
+						"name": "associated_rule_id",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "The internal rule ID for the NAT rule associated with this rule.\u003cbr\u003e"
+						}
+					},
+					{
+						"name": "created_by",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "The username and IP of the user who originally created this firewall rule.\u003cbr\u003e"
+						}
+					},
+					{
+						"name": "created_time",
+						"int64": {
+							"computed_optional_required": "computed",
+							"description": "The unix timestamp of when this firewall rule was original created.\u003cbr\u003e"
+						}
+					},
+					{
+						"name": "tracker",
+						"int64": {
+							"computed_optional_required": "computed",
+							"description": "The internal tracking ID for this firewall rule.\u003cbr\u003e"
+						}
+					},
+					{
 						"name": "updated_by",
 						"string": {
-							"computed_optional_required": "computed_optional",
-							"default": {
-								"static": "@unknown IP (API)"
-							},
-							"description": "The username and IP of the user who last updated this firewall rule.\u003cbr\u003e",
-							"validators": [
-								{
-									"custom": {
-										"imports": [
-											{
-												"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
-											}
-										],
-										"schema_definition": "stringvalidator.LengthBetween(0, 1024)"
-									}
-								}
-							]
+							"computed_optional_required": "computed",
+							"description": "The username and IP of the user who last updated this firewall rule.\u003cbr\u003e"
 						}
 					},
 					{
 						"name": "updated_time",
 						"int64": {
-							"computed_optional_required": "computed_optional",
-							"description": "The unix timestamp of when this firewall rule was original created.\u003cbr\u003e",
-							"validators": [
-								{
-									"custom": {
-										"imports": [
-											{
-												"path": "github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
-											}
-										],
-										"schema_definition": "int64validator.AtLeast(0)"
-									}
-								}
-							]
-						}
-					},
-					{
-						"name": "id",
-						"string": {
-							"computed_optional_required": "computed_optional",
-							"description": "The ID of the object to target."
+							"computed_optional_required": "computed",
+							"description": "The unix timestamp of when this firewall rule was original created.\u003cbr\u003e"
 						}
 					}
 				]

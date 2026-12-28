@@ -97,7 +97,7 @@ make update
 
 ### Adding a resource
 
-Edit `cmd/gen-config/config.go` -> `ConfigFor()` to add an entry to the `Resources` map with the appropriate OpenAPI path and method for each CRUD operation, then run `make generate` and commit the regenerated `gen/` files.
+Add an entry to `All` in `cmd/gen-config/resources/resources.go` with the resource's Singular and Plural endpoints, its Key and its create-only fields, then run `make generate` and commit the regenerated `gen/` files.
 `nix build` reads the committed schema, so the change reaches the provider only once it is regenerated, and `nix flake check` fails while the committed `gen/schema.json` is out of date.
 
 ## Key dependencies

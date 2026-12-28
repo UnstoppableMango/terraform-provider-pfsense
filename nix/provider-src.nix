@@ -4,7 +4,6 @@
   go,
   gomod2nix,
   schemaFile,
-  lib,
   runCommand,
   scaffold,
   symlinkJoin,
@@ -13,25 +12,6 @@
 }:
 let
   goPackage = "github.com/unstoppablemango/terraform-provider-pfsense";
-  schema = builtins.fromJSON (builtins.readFile schemaFile);
-
-  toScaffold =
-    resource:
-    let
-      name = "${resource.name}_resource";
-      package = "resource_${name}";
-    in
-    scaffold {
-      command = "resource";
-      inherit name package;
-      scaffoldName = lib.strings.toSentenceCase resource.name;
-
-      env.postRun = ''
-        mkdir -p $out/${package}
-        mv $out/${name}.go $out/${package}/
-      '';
-    };
-
   scaffoldedProvider = scaffold {
     command = "provider";
     name = "pfSense";
@@ -71,8 +51,7 @@ let
         mkdir -p $out && cd $out
         ${go}/bin/go mod init ${goPackage}
       '')
-    ]
-    ++ map toScaffold schema.resources;
+    ];
   };
 
   goModPatch = writeShellApplication {
