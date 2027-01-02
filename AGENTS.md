@@ -32,7 +32,7 @@ nix build               # final provider binary (default)
 
 ## Architecture
 
-This project generates a Terraform provider for pfSense entirely from the pfSense REST API's OpenAPI spec, using a Nix-driven pipeline. No provider code is written by hand — it is all generated.
+This project generates a Terraform provider for pfSense entirely from the pfSense REST API's OpenAPI spec, using a Nix-driven pipeline. Only `internal/client`, the request code every resource shares, is written by hand; the rest of the provider is generated.
 
 Single Go module at repo root; CLI tools live in `cmd/`.
 
@@ -41,7 +41,7 @@ Single Go module at repo root; CLI tools live in `cmd/`.
 1. **`nix/tools.nix`** — builds CLI tools from `cmd/` (`patch-openapi`, `gen-config`, `gen-main`, `slurp-source`, `patch-provider`); `slurp-source` fetches `config.go` from upstream HashiCorp repo (do not edit `internal/config/config.go` manually).
 2. **`nix/openapi.nix`** — fetches pfSense REST API OpenAPI JSON from GitHub releases; runs `patch-openapi` to flatten `allOf` entries, producing a spec compatible with the HashiCorp generator.
 3. **`nix/provider-spec.nix`** — runs `gen-config` then calls `a2b`'s `genProviderSpec` (wraps `tfplugingen-openapi`) to produce `schema.json`.
-4. **`nix/provider-src.nix`** — calls `a2b`'s `genProvider` + `scaffold` (wraps `tfplugingensdk`) with the checked-in `gen/schema.json` to produce the provider's schemas and its scaffold, which `patch-provider` fills in; it copies in `internal/client`, the request code every resource shares, without its tests; `nix/default.nix` compiles it into the final provider binary.
+4. **`nix/provider-src.nix`** calls `a2b`'s `genProvider` + `scaffold` (wraps `tfplugingensdk`) with the checked-in `gen/schema.json` to produce the provider's schemas and its scaffold, which `patch-provider` fills in. It also copies in `internal/client` without its tests. `nix/default.nix` compiles the result into the final provider binary.
 
 The pipeline is split at `schema.json` to avoid import-from-derivation: the provider source is generated from the committed schema, and `nix/default.nix` reads the provider's `gomod2nix.toml` at evaluation time, so both are committed under `gen/` rather than read out of a derivation, along with the `go.mod.patch` applied to the generated source.
 Everything in `gen/` is written by `make generate`; do not edit it by hand. The `schema` flake check fails when the committed `gen/schema.json` differs from what `nix/provider-spec.nix` produces.

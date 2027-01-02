@@ -165,8 +165,7 @@ func (h *harness) modifyPlan(state, plan tftypes.Value) resource.ModifyPlanRespo
 // stored returns what the mock holds at a Plural endpoint, bypassing the provider.
 func (h *harness) stored(plural string) []map[string]any {
 	h.t.Helper()
-	req, _ := http.NewRequest(http.MethodGet, h.srv.URL+plural, nil)
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := http.Get(h.srv.URL + plural)
 	if err != nil {
 		h.t.Fatal(err)
 	}
@@ -251,7 +250,7 @@ func TestCRUD(t *testing.T) {
 		t.Error("a computed-only attribute was sent")
 	}
 
-	state = h.ok(h.update(state, map[string]any{"descr": tftypes.NewValue(tftypes.String, "second")}))
+	state = h.ok(h.update(state, map[string]any{"descr": "second"}))
 	if got := str(t, state, "descr"); got != "second" {
 		t.Errorf("descr is %q after Update", got)
 	}
@@ -287,7 +286,7 @@ func TestLookupFollowsShiftingIDs(t *testing.T) {
 	if d := h.delete(first); d.HasError() {
 		t.Fatal(d)
 	}
-	second = h.ok(h.update(second, map[string]any{"descr": tftypes.NewValue(tftypes.String, "moved")}))
+	second = h.ok(h.update(second, map[string]any{"descr": "moved"}))
 	if got := str(t, h.ok(h.read(second)), "descr"); got != "moved" {
 		t.Errorf("descr is %q", got)
 	}
@@ -302,7 +301,7 @@ func TestLookupRefusesAmbiguousKey(t *testing.T) {
 	h.ok(h.create(map[string]any{"name": "web", "type": "host"}))
 	_, d := h.read(state)
 	wantError(t, d, "2 objects .* have name web, expected 1")
-	_, d = h.update(state, map[string]any{"descr": tftypes.NewValue(tftypes.String, "x")})
+	_, d = h.update(state, map[string]any{"descr": "x"})
 	wantError(t, d, "2 objects")
 	wantError(t, h.delete(state), "2 objects")
 	if n := h.srv.Count(alias.Path); n != 2 {
@@ -314,7 +313,7 @@ func TestLookupUnderParent(t *testing.T) {
 	h := newHarness(t, serve(t), mappingAttrs, mapping)
 	other := h.ok(h.create(map[string]any{"parent_id": "opt1", "mac": "00:11:22:33:44:55", "ipaddr": "10.1.0.10"}))
 	state := h.ok(h.create(map[string]any{"parent_id": "lan", "mac": "00:11:22:33:44:55", "ipaddr": "10.0.0.10"}))
-	state = h.ok(h.update(state, map[string]any{"ipaddr": tftypes.NewValue(tftypes.String, "10.0.0.11")}))
+	state = h.ok(h.update(state, map[string]any{"ipaddr": "10.0.0.11"}))
 	if got := str(t, h.ok(h.read(state)), "ipaddr"); got != "10.0.0.11" {
 		t.Errorf("ipaddr is %q", got)
 	}
@@ -352,7 +351,7 @@ func TestMarker(t *testing.T) {
 		t.Errorf("the mock holds descr %v", got)
 	}
 
-	state = h.ok(h.update(state, map[string]any{"descr": tftypes.NewValue(tftypes.String, "https")}))
+	state = h.ok(h.update(state, map[string]any{"descr": "https"}))
 	if got := str(t, state, "marker"); got != m {
 		t.Errorf("Update changed the marker from %s to %s", m, got)
 	}
@@ -373,7 +372,7 @@ func TestMarker(t *testing.T) {
 func TestSingleton(t *testing.T) {
 	h := newHarness(t, serve(t), hostAttrs, hostname)
 	state := h.ok(h.create(map[string]any{"hostname": "fw"}))
-	state = h.ok(h.update(state, map[string]any{"hostname": tftypes.NewValue(tftypes.String, "gw")}))
+	state = h.ok(h.update(state, map[string]any{"hostname": "gw"}))
 	if got := str(t, h.ok(h.read(state)), "hostname"); got != "gw" {
 		t.Errorf("hostname is %q", got)
 	}
