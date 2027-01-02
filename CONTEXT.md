@@ -48,6 +48,14 @@ _Avoid_: settings resource, global
 An endpoint that does something rather than storing an object, such as reboot, ping, or certificate generation; it never becomes a resource.
 _Avoid_: command, operation
 
+**Test image**:
+A pfSense disk image built from pinned inputs with the REST API package installed and a known configuration, which every **Acceptance run** boots a fresh copy of.
+_Avoid_: base image, golden image, snapshot
+
+**Acceptance run**:
+The test suite run against a real pfSense VM booted from the **Test image** for that run alone, instead of against the mock server.
+_Avoid_: integration test, e2e test, VM test
+
 ## Relationships
 
 - Every operation on an existing object starts with a **Lookup** of its **Key**; a positional **API id** is never stored or reused.
@@ -58,6 +66,7 @@ _Avoid_: command, operation
 - A resource is named after its **Singular endpoint**.
 - Changing a **Key** field or a **Create-only field** replaces the object.
 - Every write the provider makes is followed by its **Apply** in the same request; the provider never leaves a **Staged write** behind.
+- An **Acceptance run** never reuses a VM: it starts from the **Test image** and discards the VM when it ends.
 
 ## Flagged ambiguities
 
