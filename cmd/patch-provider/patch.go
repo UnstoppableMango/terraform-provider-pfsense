@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	_ "embed"
 	"fmt"
 	"go/ast"
 	"go/format"
@@ -24,9 +23,6 @@ type replacement struct {
 	start, end int
 	body       string
 }
-
-//go:embed client.go.tmpl
-var clientGo []byte
 
 func Patch(providerFile, schemaFile, openapiFile string) error {
 	s, err := ParseSchema(schemaFile)
@@ -114,14 +110,8 @@ func Patch(providerFile, schemaFile, openapiFile string) error {
 	if err != nil {
 		return fmt.Errorf("format source: %w", err)
 	}
-	if _, err = os.Stdout.Write(formatted); err != nil {
-		return err
-	}
-
-	if err := os.MkdirAll("internal/client", 0o755); err != nil {
-		return fmt.Errorf("mkdir internal/client: %w", err)
-	}
-	return os.WriteFile("internal/client/client.go", clientGo, 0o644)
+	_, err = os.Stdout.Write(formatted)
+	return err
 }
 
 func isPfsenseProviderMethod(fn *ast.FuncDecl) bool {

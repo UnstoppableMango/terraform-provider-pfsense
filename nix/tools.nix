@@ -48,7 +48,7 @@ buildGoApplication {
       ../cmd/gen-main
       ../cmd/patch-openapi
       ../cmd/patch-provider
-      ../internal
+      ../internal/config
       ../go.mod
       ../go.sum
     ];
