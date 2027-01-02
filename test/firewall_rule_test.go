@@ -57,7 +57,7 @@ func TestAccFirewallRule(t *testing.T) {
 	var created string
 	resource.Test(t, resource.TestCase{
 		CheckDestroy: func(s *terraform.State) error {
-			if n := srv.Rules(); n != 0 {
+			if n := srv.Count("/api/v2/firewall/rule"); n != 0 {
 				return fmt.Errorf("the mock still holds %d rules", n)
 			}
 			return called("DELETE")(s)

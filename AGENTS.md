@@ -51,10 +51,10 @@ Everything in `gen/` is written by `make generate`; do not edit it by hand. The 
 | Path                        | Purpose                                                                                                                                             |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `cmd/patch-openapi/`        | Flattens `allOf` schemas in OpenAPI doc via `libopenapi`                                                                                            |
-| `cmd/gen-config/`           | Builds `config.Config` from OpenAPI model and writes YAML; `resources/` declares each resource's endpoints, Key and create-only fields              |
+| `cmd/gen-config/`           | Builds `config.Config` from OpenAPI model and writes YAML; `resources/` derives the resources from the spec and declares each model's Key        |
 | `cmd/gen-main/`             | Generates `main.go` for the provider binary                                                                                                         |
 | `cmd/slurp-source/`         | Extracts `config.go` from upstream HashiCorp repo using Go's AST                                                                                    |
-| `cmd/patch-provider/`       | Patches the scaffolded provider Go source and writes `client.go.tmpl`, the CRUD code every resource shares, into it                                 |
+| `cmd/patch-provider/`       | Patches the scaffolded provider Go source with the derived resources and writes `client.go.tmpl`, the CRUD code they share, into it             |
 | `internal/config/config.go` | **Generated** — copied from `hashicorp/terraform-plugin-codegen-openapi`; defines `Config`, `Resource`, `DataSource`, `OpenApiSpecLocation` structs |
 | `mock/`                     | Mock pfSense HTTP server for integration tests                                                                                                      |
 | `test/`                     | Integration tests                                                                                                                                   |
@@ -68,7 +68,9 @@ Everything in `gen/` is written by `make generate`; do not edit it by hand. The 
 
 ### Adding a new resource
 
-Add an entry to `All` in `cmd/gen-config/resources/resources.go` with the resource's Singular and Plural endpoints, its Key and its create-only fields. Then run `make generate` and commit `gen/`, which the provider build reads.
+Resources are derived from the pinned spec by `resources.Derive` (ADR 0002); `cmd/gen-config` and `cmd/patch-provider` both call it, so no resource is listed by hand.
+A model with no Key and no `descr` or `description` field for a Marker is skipped until it gets an entry in `Declared` in `cmd/gen-config/resources/resources.go`, which also holds create-only fields and the models whose writes stay asynchronous.
+After changing either, or the pin in `nix/openapi.nix`, run `make generate` and commit `gen/`, which the provider build reads.
 
 ## Agent skills
 

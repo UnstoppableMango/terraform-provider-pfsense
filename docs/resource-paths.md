@@ -135,7 +135,7 @@ This is a snapshot of the rule applied to v2.8.1, and has to be regenerated when
 | `/services/dns_resolver/domain_override` | GET,POST,PATCH,DELETE | Singular | DNSResolverDomainOverride | resource `services_dns_resolver_domain_override` | Key: Marker |
 | `/services/dns_resolver/domain_overrides` | GET,PUT,DELETE | Plural | DNSResolverDomainOverride | Lookup for `services_dns_resolver_domain_override` |  |
 | `/services/dns_resolver/host_override` | GET,POST,PATCH,DELETE | Singular | DNSResolverHostOverride | resource `services_dns_resolver_host_override` | Key: Marker |
-| `/services/dns_resolver/host_override/alias` | GET,POST,PATCH,DELETE | Singular | DNSResolverHostOverrideAlias | resource `services_dns_resolver_host_override_alias` | Key: Marker; child of DNSResolverHostOverride |
+| `/services/dns_resolver/host_override/alias` | GET,POST,PATCH,DELETE | Singular | DNSResolverHostOverrideAlias | resource `services_dns_resolver_host_override_alias` | Key: `parent_id` + Marker; child of DNSResolverHostOverride |
 | `/services/dns_resolver/host_override/aliases` | GET,DELETE | Plural | DNSResolverHostOverrideAlias | Lookup for `services_dns_resolver_host_override_alias` | child of DNSResolverHostOverride |
 | `/services/dns_resolver/host_overrides` | GET,PUT,DELETE | Plural | DNSResolverHostOverride | Lookup for `services_dns_resolver_host_override` |  |
 | `/services/dns_resolver/settings` | GET,PATCH | Singular | DNSResolverSettings | singleton resource `services_dns_resolver_settings` | Create and Update PATCH; Destroy forgets |
@@ -268,11 +268,11 @@ This is a snapshot of the rule applied to v2.8.1, and has to be regenerated when
 | `/vpn/openvpn/servers` | GET,DELETE | Plural | OpenVPNServer | Lookup for `vpn_openvpn_server` |  |
 | `/vpn/wireguard/apply` | GET,POST | Singular | WireGuardApply | excluded | apply endpoint; when to apply is #59 |
 | `/vpn/wireguard/peer` | GET,POST,PATCH,DELETE | Singular | WireGuardPeer | resource `vpn_wireguard_peer` | Key: Marker; needs pfSense-pkg-WireGuard |
-| `/vpn/wireguard/peer/allowed_ip` | GET,POST,PATCH,DELETE | Singular | WireGuardPeerAllowedIP | resource `vpn_wireguard_peer_allowed_ip` | Key: Marker; child of WireGuardPeer; needs pfSense-pkg-WireGuard |
+| `/vpn/wireguard/peer/allowed_ip` | GET,POST,PATCH,DELETE | Singular | WireGuardPeerAllowedIP | resource `vpn_wireguard_peer_allowed_ip` | Key: `parent_id` + Marker; child of WireGuardPeer; needs pfSense-pkg-WireGuard |
 | `/vpn/wireguard/peer/allowed_ips` | GET,DELETE | Plural | WireGuardPeerAllowedIP | Lookup for `vpn_wireguard_peer_allowed_ip` | child of WireGuardPeer; needs pfSense-pkg-WireGuard |
 | `/vpn/wireguard/peers` | GET,PUT,DELETE | Plural | WireGuardPeer | Lookup for `vpn_wireguard_peer` | needs pfSense-pkg-WireGuard |
 | `/vpn/wireguard/settings` | GET,PATCH | Singular | WireGuardSettings | singleton resource `vpn_wireguard_settings` | Create and Update PATCH; Destroy forgets; needs pfSense-pkg-WireGuard |
 | `/vpn/wireguard/tunnel` | GET,POST,PATCH,DELETE | Singular | WireGuardTunnel | resource `vpn_wireguard_tunnel` | Key: Marker; needs pfSense-pkg-WireGuard |
-| `/vpn/wireguard/tunnel/address` | GET,POST,PATCH,DELETE | Singular | WireGuardTunnelAddress | resource `vpn_wireguard_tunnel_address` | Key: Marker; child of WireGuardTunnel; needs pfSense-pkg-WireGuard |
+| `/vpn/wireguard/tunnel/address` | GET,POST,PATCH,DELETE | Singular | WireGuardTunnelAddress | resource `vpn_wireguard_tunnel_address` | Key: `parent_id` + Marker; child of WireGuardTunnel; needs pfSense-pkg-WireGuard |
 | `/vpn/wireguard/tunnel/addresses` | GET,DELETE | Plural | WireGuardTunnelAddress | Lookup for `vpn_wireguard_tunnel_address` | child of WireGuardTunnel; needs pfSense-pkg-WireGuard |
 | `/vpn/wireguard/tunnels` | GET,PUT,DELETE | Plural | WireGuardTunnel | Lookup for `vpn_wireguard_tunnel` | needs pfSense-pkg-WireGuard |

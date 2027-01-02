@@ -43,6 +43,7 @@ func PatchSpec(ctx context.Context, src, dest string) error {
 	}
 
 	dropUnrepresentableIntBounds(doc.GetSpecInfo().RootNode)
+	dropZeroMaxItems(doc.GetSpecInfo().RootNode)
 
 	model, err := doc.BuildV3Model()
 	if err != nil {
@@ -85,6 +86,27 @@ func dropUnrepresentableIntBounds(node *yaml.Node) {
 	}
 	for _, child := range node.Content {
 		dropUnrepresentableIntBounds(child)
+	}
+}
+
+// dropZeroMaxItems removes `maxItems: 0`, which pfrest writes for a list with
+// no maximum, and which the generator would turn into a list that can't hold
+// any element.
+func dropZeroMaxItems(node *yaml.Node) {
+	if node == nil {
+		return
+	}
+	if node.Kind == yaml.MappingNode {
+		kept := node.Content[:0]
+		for i := 0; i+1 < len(node.Content); i += 2 {
+			if key, value := node.Content[i], node.Content[i+1]; key.Value != "maxItems" || value.Value != "0" {
+				kept = append(kept, key, value)
+			}
+		}
+		node.Content = kept
+	}
+	for _, child := range node.Content {
+		dropZeroMaxItems(child)
 	}
 }
 
@@ -179,9 +201,46 @@ func flattenMediaType(m *v3.MediaType) {
 	if newp := flattenProxy(m.Schema); newp != nil {
 		m.Schema = newp
 	}
+	if m.Schema != nil {
+		m.Schema = flattenNested(m.Schema)
+	}
 	if newp := flattenProxy(m.ItemSchema); newp != nil {
 		m.ItemSchema = newp
 	}
+}
+
+// flattenNested flattens the allOfs of nested objects and list items, which
+// the generator can't map, and keeps the whole resource out of the schema for.
+// It copies what it changes, since components share these schemas.
+func flattenNested(proxy *highbase.SchemaProxy) *highbase.SchemaProxy {
+	s := proxy.Schema()
+	if s == nil {
+		return proxy
+	}
+	if flat := flattenProxy(proxy); flat != nil {
+		s = flat.Schema()
+	}
+	out := *s
+	changed := s != proxy.Schema()
+	if s.Items != nil && s.Items.A != nil {
+		if items := flattenNested(s.Items.A); items != s.Items.A {
+			out.Items = &highbase.DynamicValue[*highbase.SchemaProxy, bool]{A: items}
+			changed = true
+		}
+	}
+	if s.Properties != nil {
+		props := orderedmap.New[string, *highbase.SchemaProxy]()
+		for p := s.Properties.First(); p != nil; p = p.Next() {
+			flat := flattenNested(p.Value())
+			changed = changed || flat != p.Value()
+			props.Set(p.Key(), flat)
+		}
+		out.Properties = props
+	}
+	if !changed {
+		return proxy
+	}
+	return highbase.CreateSchemaProxy(&out)
 }
 
 func flattenHeader(h *v3.Header) {
@@ -210,7 +269,8 @@ func flattenRequestBody(rb *v3.RequestBody) {
 
 // dropReadOnly removes readOnly properties from a request body, so the
 // generator sees them only in responses and makes them computed-only
-// attributes (ADR 0004). The schema is copied because a body can share its
+// attributes (ADR 0004), and makes `parent_id` a string, as parent ids such as
+// `lan` are (ADR 0004). The schema is copied because a body can share its
 // properties with the component a response refers to.
 func dropReadOnly(m *v3.MediaType) {
 	if m == nil || m.Schema == nil || m.Schema.Schema() == nil || m.Schema.Schema().Properties == nil {
@@ -219,7 +279,11 @@ func dropReadOnly(m *v3.MediaType) {
 	schema := *m.Schema.Schema()
 	writable := orderedmap.New[string, *highbase.SchemaProxy]()
 	for p := schema.Properties.First(); p != nil; p = p.Next() {
-		if s := p.Value().Schema(); s == nil || s.ReadOnly == nil || !*s.ReadOnly {
+		if p.Key() == "parent_id" {
+			parent := *p.Value().Schema()
+			parent.Type = []string{"string"}
+			writable.Set(p.Key(), highbase.CreateSchemaProxy(&parent))
+		} else if s := p.Value().Schema(); s == nil || s.ReadOnly == nil || !*s.ReadOnly {
 			writable.Set(p.Key(), p.Value())
 		}
 	}

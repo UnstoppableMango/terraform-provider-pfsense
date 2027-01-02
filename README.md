@@ -97,7 +97,9 @@ make update
 
 ### Adding a resource
 
-Add an entry to `All` in `cmd/gen-config/resources/resources.go` with the resource's Singular and Plural endpoints, its Key and its create-only fields, then run `make generate` and commit the regenerated `gen/` files.
+Resources are derived from the pinned spec ([ADR 0002](docs/adr/0002-resources-are-derived-from-endpoint-metadata.md)), so there is no resource list to edit.
+A model that passes the rule but has no Key and no `descr` or `description` field is skipped until it gets an entry in `Declared` in `cmd/gen-config/resources/resources.go`, which also holds create-only fields and the models whose writes stay asynchronous.
+To move the pin, change `version` and `hash` in `nix/openapi.nix`, then run `make generate` and commit the regenerated `gen/` files.
 `nix build` reads the committed schema, so the change reaches the provider only once it is regenerated, and `nix flake check` fails while the committed `gen/schema.json` is out of date.
 
 ## Key dependencies
