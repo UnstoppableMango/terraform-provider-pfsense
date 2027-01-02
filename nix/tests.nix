@@ -15,6 +15,7 @@ pkgs.writeShellApplication {
     pkgs.git
   ];
   text = ''
+    export PFSENSE_OPENAPI="${providerBin.openapi}"
     export PFSENSE_PROVIDER_BINARY="${providerBin}/bin/terraform-provider-pfsense"
     cd "$(git rev-parse --show-toplevel)/test"
     TF_ACC=1 go test "$@" ./...

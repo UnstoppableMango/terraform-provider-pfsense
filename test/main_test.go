@@ -6,13 +6,22 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/unstoppablemango/terraform-provider-pfsense/cmd/gen-config/resources"
 	"github.com/unstoppablemango/terraform-provider-pfsense/mock"
 )
 
 var srv *mock.Server
 
 func TestMain(m *testing.M) {
-	srv = mock.NewServer()
+	// Without TF_ACC every test skips, so there is no spec to serve.
+	if os.Getenv("TF_ACC") == "" {
+		os.Exit(m.Run())
+	}
+	derived, _, err := resources.Read(os.Getenv("PFSENSE_OPENAPI"))
+	if err != nil {
+		panic(fmt.Errorf("derive resources from PFSENSE_OPENAPI: %w", err))
+	}
+	srv = mock.NewServer(derived)
 	defer srv.Close()
 	if err := os.Setenv("PFSENSE_MOCK_URL", srv.URL); err != nil {
 		panic(err)
