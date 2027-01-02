@@ -136,7 +136,10 @@ func (s *Server) singleton(w http.ResponseWriter, r *http.Request) {
 		s.objects[r.URL.Path] = []map[string]any{{}}
 	}
 	obj := s.objects[r.URL.Path][0]
-	if r.Method == http.MethodPatch {
+	if r.Method != http.MethodGet && r.Method != http.MethodPatch {
+		writeResponse(w, http.StatusMethodNotAllowed, nil)
+		return
+	} else if r.Method == http.MethodPatch {
 		update := readWrite(w, r)
 		if update == nil {
 			return

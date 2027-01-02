@@ -55,7 +55,8 @@ type Spec struct {
 }
 
 // marker matches the Marker the provider appends to a description (ADR 0001).
-var marker = regexp.MustCompile(` ?\[tf:([0-9a-f]{12})\]`)
+// It is anchored to the end, so marker-shaped text the user wrote survives.
+var marker = regexp.MustCompile(` ?\[tf:([0-9a-f]{12})\]$`)
 
 func markerOf(v any) string {
 	if m := marker.FindStringSubmatch(fmt.Sprint(v)); m != nil {
@@ -65,8 +66,10 @@ func markerOf(v any) string {
 }
 
 func withMarker(v any, m string) string {
-	descr, _ := v.(string)
-	return strings.TrimSpace(descr + " [tf:" + m + "]")
+	if descr, _ := v.(string); descr != "" {
+		return descr + " [tf:" + m + "]"
+	}
+	return "[tf:" + m + "]"
 }
 
 type envelope struct {
@@ -267,6 +270,10 @@ func toJSON(v tftypes.Value) any {
 func fromJSON(t tftypes.Type, v any) tftypes.Value {
 	switch v := v.(type) {
 	case json.Number:
+		// pfSense returns a numeric parent_id, which the schema holds as a string
+		if t.Is(tftypes.String) {
+			return tftypes.NewValue(t, v.String())
+		}
 		f, _, _ := big.ParseFloat(v.String(), 10, 512, big.ToNearestEven)
 		return tftypes.NewValue(t, f)
 	case []any:

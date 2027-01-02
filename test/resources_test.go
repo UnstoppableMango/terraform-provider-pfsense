@@ -121,10 +121,13 @@ resource "pfsense_system_hostname" "test" {
 }
 `, name)
 	}
+	var applied int
 	resource.Test(t, resource.TestCase{
 		CheckDestroy: func(*terraform.State) error {
-			if n := srv.Count("/api/v2/system/hostname"); n != 1 {
-				return fmt.Errorf("destroy left %d hostnames, expected the one pfSense always has", n)
+			for _, call := range srv.Calls()[applied:] {
+				if strings.HasSuffix(call, "/api/v2/system/hostname") && !strings.HasPrefix(call, "GET ") {
+					return fmt.Errorf("destroy sent %s, expected it to leave the hostname alone", call)
+				}
 			}
 			return nil
 		},
@@ -138,7 +141,13 @@ resource "pfsense_system_hostname" "test" {
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(hostname, plancheck.ResourceActionUpdate)},
 				},
-				Check: resource.TestCheckResourceAttr(hostname, "hostname", "gw"),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(hostname, "hostname", "gw"),
+					func(*terraform.State) error {
+						applied = len(srv.Calls())
+						return nil
+					},
+				),
 			},
 		},
 	})
