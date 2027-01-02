@@ -16,6 +16,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
+	"github.com/unstoppablemango/terraform-provider-pfsense/cmd/gen-config/resources"
 	"github.com/unstoppablemango/terraform-provider-pfsense/internal/client"
 	"github.com/unstoppablemango/terraform-provider-pfsense/mock"
 )
@@ -76,8 +77,18 @@ func newHarness(t *testing.T, srv *mock.Server, attrs map[string]schema.Attribut
 	return &harness{t, srv, r, sresp.Schema}
 }
 
+// served are the mock's routes for the specs above; the firewall rule's model
+// gets the tracker pfSense assigns on create.
+var served = []resources.Resource{
+	{Model: "FirewallAlias", Spec: resources.Spec{Path: alias.Path, Plural: alias.Plural}},
+	{Model: "PortForward", Spec: resources.Spec{Path: portForward.Path, Plural: portForward.Plural}},
+	{Model: "DHCPServerStaticMapping", Spec: resources.Spec{Path: mapping.Path, Plural: mapping.Plural}},
+	{Model: "SystemHostname", Spec: resources.Spec{Path: hostname.Path, Singleton: true}},
+	{Model: "FirewallRule", Spec: resources.Spec{Path: rule.Path, Plural: rule.Plural}},
+}
+
 func serve(t *testing.T) *mock.Server {
-	srv := mock.NewServer()
+	srv := mock.NewServer(served)
 	t.Cleanup(srv.Close)
 	return srv
 }
