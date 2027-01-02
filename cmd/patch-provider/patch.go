@@ -28,15 +28,23 @@ type replacement struct {
 //go:embed client.go.tmpl
 var clientGo []byte
 
-func Patch(providerFile, schemaFile string) error {
+func Patch(providerFile, schemaFile, openapiFile string) error {
 	s, err := ParseSchema(schemaFile)
 	if err != nil {
 		return fmt.Errorf("parse schema: %w", err)
 	}
 
+	derived, _, err := resources.Read(openapiFile)
+	if err != nil {
+		return fmt.Errorf("derive resources: %w", err)
+	}
+	specs := map[string]resources.Spec{}
+	for _, r := range derived {
+		specs[r.Name] = r.Spec
+	}
 	for _, r := range s.Resources {
-		if _, ok := resources.All[r.Name]; !ok {
-			return fmt.Errorf("resource %s is not declared in cmd/gen-config/resources", r.Name)
+		if _, ok := specs[r.Name]; !ok {
+			return fmt.Errorf("resource %s is not derived from %s", r.Name, openapiFile)
 		}
 	}
 
@@ -62,7 +70,7 @@ func Patch(providerFile, schemaFile string) error {
 		if !isPfsenseProviderMethod(fn) {
 			continue
 		}
-		body, imports := generateBody(fn.Name.Name, s)
+		body, imports := generateBody(fn.Name.Name, s, specs)
 		if body == "" {
 			continue
 		}
@@ -128,10 +136,10 @@ func isPfsenseProviderMethod(fn *ast.FuncDecl) bool {
 	return ok && ident.Name == "pfsenseProvider"
 }
 
-func generateBody(method string, s *spec.Specification) (string, map[string]string) {
+func generateBody(method string, s *spec.Specification, specs map[string]resources.Spec) (string, map[string]string) {
 	switch method {
 	case "Resources":
-		return generateResources(s)
+		return generateResources(s, specs)
 	case "DataSources":
 		return generateDataSources(s)
 	case "Schema":
@@ -150,7 +158,7 @@ func generateMetadata() string {
 
 const modulePath = "github.com/unstoppablemango/terraform-provider-pfsense/"
 
-func generateResources(s *spec.Specification) (string, map[string]string) {
+func generateResources(s *spec.Specification, specs map[string]resources.Spec) (string, map[string]string) {
 	if len(s.Resources) == 0 {
 		return "\n\treturn nil\n", nil
 	}
@@ -159,8 +167,8 @@ func generateResources(s *spec.Specification) (string, map[string]string) {
 	b.WriteString("\n\treturn []func() resource.Resource{\n")
 	for _, r := range s.Resources {
 		pkg := "resource_" + r.Name
-		// client.Spec has the fields of resources.Resource
-		decl := strings.Replace(fmt.Sprintf("%#v", resources.All[r.Name]), "resources.Resource", "client.Spec", 1)
+		// client.Spec has the fields of resources.Spec
+		decl := strings.Replace(fmt.Sprintf("%#v", specs[r.Name]), "resources.Spec", "client.Spec", 1)
 		fmt.Fprintf(&b, "\t\tclient.NewResource(%q, %s.%sResourceSchema, %s),\n", r.Name, pkg, toPascalCase(r.Name), decl)
 		imports[modulePath+pkg] = ""
 	}

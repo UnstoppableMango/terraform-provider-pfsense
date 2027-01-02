@@ -3,6 +3,7 @@
   genProvider,
   go,
   gomod2nix,
+  openapi,
   schemaFile,
   runCommand,
   scaffold,
@@ -26,6 +27,7 @@ let
     ${tools}/bin/patch-provider \
       ${scaffoldedProvider}/provider.go \
       ${schemaFile} \
+      ${openapi} \
       > $out/provider_pfsense/provider.go
   '';
 

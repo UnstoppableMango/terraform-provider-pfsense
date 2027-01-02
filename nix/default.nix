@@ -25,6 +25,7 @@ let
     inherit
       genProvider
       gomod2nix
+      openapi
       scaffold
       schemaFile
       tools

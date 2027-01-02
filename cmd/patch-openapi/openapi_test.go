@@ -179,3 +179,64 @@ func TestDropUnrepresentableIntBounds(t *testing.T) {
 		t.Errorf("expected number maximum to be kept, only integer bounds are converted to int64")
 	}
 }
+
+func TestParentIDIsAString(t *testing.T) {
+	body := &highbase.Schema{Properties: orderedmap.New[string, *highbase.SchemaProxy]()}
+	body.Properties.Set("parent_id", highbase.CreateSchemaProxy(&highbase.Schema{Type: []string{"integer"}}))
+	request := &v3.MediaType{Schema: highbase.CreateSchemaProxy(body)}
+
+	dropReadOnly(request)
+
+	if got := request.Schema.Schema().Properties.GetOrZero("parent_id").Schema().Type; len(got) != 1 || got[0] != "string" {
+		t.Fatalf("expected parent_id to be a string, got %v", got)
+	}
+}
+
+func TestNestedAllOfsAreFlattenedInBodies(t *testing.T) {
+	child := &highbase.Schema{Properties: orderedmap.New[string, *highbase.SchemaProxy]()}
+	child.Properties.Set("range_from", highbase.CreateSchemaProxy(&highbase.Schema{}))
+	items := highbase.CreateSchemaProxy(&highbase.Schema{AllOf: []*highbase.SchemaProxy{
+		highbase.CreateSchemaProxy(child),
+		highbase.CreateSchemaProxy(&highbase.Schema{Required: []string{"range_from"}}),
+	}})
+	model := &highbase.Schema{Properties: orderedmap.New[string, *highbase.SchemaProxy]()}
+	model.Properties.Set("pool", highbase.CreateSchemaProxy(&highbase.Schema{
+		Type:  []string{"array"},
+		Items: &highbase.DynamicValue[*highbase.SchemaProxy, bool]{A: items},
+	}))
+	media := &v3.MediaType{Schema: highbase.CreateSchemaProxy(model)}
+
+	flattenMediaType(media)
+
+	pool := media.Schema.Schema().Properties.GetOrZero("pool").Schema().Items.A.Schema()
+	if len(pool.AllOf) != 0 || pool.Properties.GetOrZero("range_from") == nil || len(pool.Required) != 1 {
+		t.Fatalf("expected the items to be one flat schema, got %+v", pool)
+	}
+	if len(items.Schema().AllOf) != 2 {
+		t.Fatal("expected the shared items schema to keep its allOf")
+	}
+}
+
+func TestZeroMaxItemsIsDropped(t *testing.T) {
+	doc, err := libopenapi.NewDocument([]byte(`{"openapi": "3.0.0", "info": {"title": "test", "version": "1"}, "paths": {},
+  "components": {"schemas": {"Alias": {"properties": {
+    "address": {"type": "array", "minItems": 0, "maxItems": 0},
+    "priorities": {"type": "array", "maxItems": 8}}}}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	dropZeroMaxItems(doc.GetSpecInfo().RootNode)
+
+	model, err := doc.BuildV3Model()
+	if err != nil {
+		t.Fatal(err)
+	}
+	props := model.Model.Components.Schemas.GetOrZero("Alias").Schema().Properties
+	if max := props.GetOrZero("address").Schema().MaxItems; max != nil {
+		t.Errorf("expected address maxItems to be dropped, got %d", *max)
+	}
+	if max := props.GetOrZero("priorities").Schema().MaxItems; max == nil || *max != 8 {
+		t.Error("expected priorities maxItems to be kept")
+	}
+}
