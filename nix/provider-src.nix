@@ -3,6 +3,7 @@
   genProvider,
   go,
   gomod2nix,
+  lib,
   openapi,
   schemaFile,
   runCommand,
@@ -20,10 +21,16 @@ let
     scaffoldName = "pfsense";
   };
 
+  # The tests import the mock, which the generated module doesn't have
+  client = lib.fileset.toSource {
+    root = ../internal/client;
+    fileset = lib.fileset.fileFilter (f: !lib.hasSuffix "_test.go" f.name) ../internal/client;
+  };
+
   patchedProvider = runCommand "provider_pfsense" { } ''
     # TODO: Factor out the patching of the provider
-    mkdir -p $out/provider_pfsense $out/internal/client
-    cd $out
+    mkdir -p $out/provider_pfsense $out/internal
+    cp -r ${client} $out/internal/client
     ${tools}/bin/patch-provider \
       ${scaffoldedProvider}/provider.go \
       ${schemaFile} \

@@ -7,7 +7,7 @@ Decided in [#59](https://github.com/UnstoppableMango/terraform-provider-pfsense/
 ## Decision
 
 - Every Create and Update on every generated resource sends `"apply": true` and `"async": false` in its JSON body, and every Delete sends `?apply=true&async=false`. No resource is left as a **Staged write**, and there is no apply resource or provider switch.
-- The flags are added by the request code that `cmd/patch-provider` generates, not to the spec in `cmd/patch-openapi`, so they never become Terraform attributes. This also covers DELETE `/firewall/rule`, where the spec omits the `apply` parameter that the server honours.
+- The flags are added by the request code in `internal/client`, which every generated resource shares, not to the spec in `cmd/patch-openapi`, so they never become Terraform attributes. This also covers DELETE `/firewall/rule`, where the spec omits the `apply` parameter that the server honours.
 - The flags are sent to every model, including those the spec says apply immediately or where applying doesn't apply; `apply` and `async` are reserved field names, so they never collide with a model field.
 - A list in `cmd/gen-config` names models whose writes keep `async: true`, because applying them synchronously breaks the request itself. It starts with `WebGUISettings`, whose apply restarts nginx. Further entries come from testing on the disposable pfSense VM ([#57](https://github.com/UnstoppableMango/terraform-provider-pfsense/issues/57)).
 - Only a non-2xx response counts as a failed write.
