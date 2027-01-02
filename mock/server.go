@@ -3,7 +3,6 @@ package mock
 import (
 	"encoding/json"
 	"fmt"
-	"maps"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -11,16 +10,14 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/unstoppablemango/terraform-provider-pfsense/cmd/gen-config/resources"
 )
 
-var plurals = map[string]string{
-	"/api/v2/firewall/rules":                       "/api/v2/firewall/rule",
-	"/api/v2/firewall/aliases":                     "/api/v2/firewall/alias",
-	"/api/v2/firewall/nat/port_forwards":           "/api/v2/firewall/nat/port_forward",
-	"/api/v2/services/dhcp_server/static_mappings": "/api/v2/services/dhcp_server/static_mapping",
+// hooks change a new object of a model the way pfSense does on create.
+var hooks = map[string]func(obj map[string]any){
+	"FirewallRule": func(obj map[string]any) { obj["tracker"] = time.Now().Unix() },
 }
-
-var singletons = []string{"/api/v2/system/hostname"}
 
 // Server is a mock pfSense REST API that keeps objects in memory. As in
 // pfSense, an object's id is its position among its siblings, so it shifts
@@ -31,11 +28,25 @@ type Server struct {
 	mu      sync.Mutex
 	objects map[string][]map[string]any
 	calls   []string
+	// singulars maps a Singular or Singleton endpoint to its resource, and
+	// plurals a Plural endpoint to its Singular one.
+	singulars map[string]resources.Resource
+	plurals   map[string]string
 }
 
-// NewServer starts a mock pfSense REST API server.
-func NewServer() *Server {
-	s := &Server{objects: map[string][]map[string]any{}}
+// NewServer starts a mock pfSense REST API server that serves the resources.
+func NewServer(rs []resources.Resource) *Server {
+	s := &Server{
+		objects:   map[string][]map[string]any{},
+		singulars: map[string]resources.Resource{},
+		plurals:   map[string]string{},
+	}
+	for _, r := range rs {
+		s.singulars[r.Path] = r
+		if r.Plural != "" {
+			s.plurals[r.Plural] = r.Path
+		}
+	}
 	s.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
 		defer s.mu.Unlock()
@@ -61,14 +72,15 @@ func (s *Server) Count(path string) int {
 
 func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	path, query := r.URL.Path, r.URL.Query()
-	switch singular, plural := plurals[path]; {
+	res, ok := s.singulars[path]
+	switch singular, plural := s.plurals[path]; {
 	case r.Method == http.MethodPost && path == "/api/v2/auth/jwt":
 		writeResponse(w, http.StatusOK, map[string]string{"token": "mock-jwt-token"})
 	case plural && r.Method == http.MethodGet:
 		writeResponse(w, http.StatusOK, s.list(singular, query))
-	case slices.Contains(singletons, path):
+	case ok && res.Singleton:
 		s.singleton(w, r)
-	case slices.Contains(slices.Collect(maps.Values(plurals)), path):
+	case ok:
 		s.singular(w, r)
 	default:
 		writeResponse(w, http.StatusNotFound, nil)
@@ -163,8 +175,8 @@ func (s *Server) singular(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == http.MethodPost {
-		if path == "/api/v2/firewall/rule" {
-			body["tracker"] = time.Now().Unix()
+		if hook := hooks[s.singulars[path].Model]; hook != nil {
+			hook(body)
 		}
 		s.objects[path] = append(s.objects[path], body)
 		writeResponse(w, http.StatusOK, view(body, len(s.siblings(path, fmt.Sprint(body["parent_id"])))-1))
