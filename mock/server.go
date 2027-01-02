@@ -13,7 +13,6 @@ import (
 	"time"
 )
 
-// plurals maps each Plural endpoint the mock serves to its Singular endpoint.
 var plurals = map[string]string{
 	"/api/v2/firewall/rules":                       "/api/v2/firewall/rule",
 	"/api/v2/firewall/aliases":                     "/api/v2/firewall/alias",
@@ -21,7 +20,6 @@ var plurals = map[string]string{
 	"/api/v2/services/dhcp_server/static_mappings": "/api/v2/services/dhcp_server/static_mapping",
 }
 
-// singletons are the Singleton endpoints the mock serves.
 var singletons = []string{"/api/v2/system/hostname"}
 
 // Server is a mock pfSense REST API that keeps objects in memory. As in
@@ -177,6 +175,7 @@ func (s *Server) singular(w http.ResponseWriter, r *http.Request) {
 		id, parent = fmt.Sprint(body["id"]), fmt.Sprint(body["parent_id"])
 		delete(body, "id")
 	}
+	// A top-level object has no parent_id, which siblings compares as "<nil>"
 	if parent == "" {
 		parent = "<nil>"
 	}

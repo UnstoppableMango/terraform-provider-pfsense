@@ -209,9 +209,9 @@ func flattenMediaType(m *v3.MediaType) {
 	}
 }
 
-// flattenNested flattens the allOfs of nested objects and list items, which
-// the generator can't map, and keeps the whole resource out of the schema for.
-// It copies what it changes, since components share these schemas.
+// flattenNested flattens the allOfs of nested objects and list items. The
+// generator can't map them and drops every resource that has one. It copies
+// what it changes, since components share these schemas.
 func flattenNested(proxy *highbase.SchemaProxy) *highbase.SchemaProxy {
 	s := proxy.Schema()
 	if s == nil {

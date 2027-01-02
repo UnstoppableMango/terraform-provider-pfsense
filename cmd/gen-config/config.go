@@ -14,9 +14,12 @@ func GenerateConfig(ctx context.Context, src, dest string) error {
 	log := log.FromContext(ctx)
 
 	log.Info("Deriving resources", "src", src)
-	derived, err := resources.Read(src)
+	derived, unkeyed, err := resources.Read(src)
 	if err != nil {
 		return err
+	}
+	for _, model := range unkeyed {
+		log.Warn("Not generated: no Key and no field for a Marker", "model", model)
 	}
 
 	log.Info("Generating tf generator config", "resources", len(derived))

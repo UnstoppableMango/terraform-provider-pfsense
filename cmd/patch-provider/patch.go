@@ -34,7 +34,7 @@ func Patch(providerFile, schemaFile, openapiFile string) error {
 		return fmt.Errorf("parse schema: %w", err)
 	}
 
-	derived, err := resources.Read(openapiFile)
+	derived, _, err := resources.Read(openapiFile)
 	if err != nil {
 		return fmt.Errorf("derive resources: %w", err)
 	}

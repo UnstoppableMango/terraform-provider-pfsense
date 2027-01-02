@@ -80,9 +80,12 @@ func TestDerive(t *testing.T) {
 		"Version": {Excluded: true},
 	}
 
-	got, err := Derive(doc, declared)
+	got, unkeyed, err := Derive(doc, declared)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(unkeyed, []string{"TimeServer"}) {
+		t.Errorf("Derive() unkeyed = %v, want [TimeServer]", unkeyed)
 	}
 
 	want := []Resource{
@@ -109,7 +112,7 @@ func TestDeriveFailsWithoutDetails(t *testing.T) {
 	doc := document(t, models, endpoint{"/api/v2/firewall/rule", "Singular", "Rule", "None", crud})
 	doc.Paths.PathItems.GetOrZero("/api/v2/firewall/rule").Get.Description = "Reads a rule."
 
-	if _, err := Derive(doc, nil); err == nil || !strings.Contains(err.Error(), "GET /api/v2/firewall/rule") {
+	if _, _, err := Derive(doc, nil); err == nil || !strings.Contains(err.Error(), "GET /api/v2/firewall/rule") {
 		t.Errorf("Derive() error = %v, want one naming GET /api/v2/firewall/rule", err)
 	}
 }

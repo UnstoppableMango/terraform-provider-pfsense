@@ -64,7 +64,6 @@ func markerOf(v any) string {
 	return ""
 }
 
-// withMarker appends the Marker m to the description v.
 func withMarker(v any, m string) string {
 	descr, _ := v.(string)
 	return strings.TrimSpace(descr + " [tf:" + m + "]")
@@ -190,12 +189,16 @@ func (c *Config) lookup(ctx context.Context, s Spec, key []string) ([]map[string
 func (c *Config) lookupOne(ctx context.Context, s Spec, key []string) (map[string]any, error) {
 	found, err := c.lookup(ctx, s, key)
 	if err == nil && len(found) != 1 {
-		err = fmt.Errorf("%d objects at %s have %s %s, expected 1", len(found), s.Plural, strings.Join(s.Key, "/"), strings.Join(key, "/"))
+		err = s.ambiguous(found, key)
 	}
 	if err != nil {
 		return nil, err
 	}
 	return found[0], nil
+}
+
+func (s Spec) ambiguous(found []map[string]any, key []string) error {
+	return fmt.Errorf("%d objects at %s have %s %s, expected 1", len(found), s.Plural, strings.Join(s.Key, "/"), strings.Join(key, "/"))
 }
 
 // ids addresses the object found by a Lookup in a singular GET or DELETE.
@@ -447,7 +450,7 @@ func (r *generated) Read(ctx context.Context, req resource.ReadRequest, resp *re
 			resp.State.RemoveResource(ctx)
 			return
 		case len(found) > 1:
-			err = fmt.Errorf("%d objects have %s %s", len(found), strings.Join(r.spec.Key, "/"), strings.Join(k, "/"))
+			err = r.spec.ambiguous(found, k)
 		default:
 			data, err = r.client.do(ctx, http.MethodGet, r.spec.Path, r.spec.ids(found[0], k), nil)
 		}
@@ -491,7 +494,7 @@ func (r *generated) Delete(ctx context.Context, req resource.DeleteRequest, resp
 	case len(found) == 0:
 		// Nothing holds the Key, so an earlier delete went through
 	case len(found) > 1:
-		err = fmt.Errorf("%d objects have %s %s", len(found), strings.Join(r.spec.Key, "/"), strings.Join(k, "/"))
+		err = r.spec.ambiguous(found, k)
 	default:
 		query := r.spec.ids(found[0], k)
 		query.Set("apply", "true")
@@ -538,6 +541,10 @@ func (r *generated) ImportState(ctx context.Context, req resource.ImportStateReq
 	}
 	for i, name := range r.spec.Key {
 		if t := objType.AttributeTypes[name]; t.Is(tftypes.Number) {
+			if _, _, err := big.ParseFloat(parts[i], 10, 512, big.ToNearestEven); err != nil {
+				resp.Diagnostics.AddError("Importing "+r.name, name+" is a number, got "+parts[i])
+				return
+			}
 			attrs[name] = fromJSON(t, json.Number(parts[i]))
 		} else {
 			attrs[name] = tftypes.NewValue(t, parts[i])

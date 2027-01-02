@@ -18,7 +18,7 @@ type Declaration struct {
 	CreateInterval time.Duration
 	// Async keeps `async: true`, as applying the write breaks the request (ADR 0003).
 	Async bool
-	// Excluded models are never generated; ADR 0002 says why.
+	// Excluded models pass the rule but must never be generated.
 	Excluded bool
 }
 
@@ -26,13 +26,14 @@ func key(fields ...string) Declaration { return Declaration{Key: fields} }
 
 // Declared holds every model whose Declaration isn't empty.
 var Declared = map[string]Declaration{
-	"AuthServer":              key("name"),
-	"BINDAccessList":          key("name"),
-	"BINDZone":                key("name"),
-	"DHCPServer":              key("id"),
-	"DHCPServerCustomOption":  key("number"),
-	"DHCPServerStaticMapping": key("mac"),
-	"FirewallAlias":           key("name"),
+	"CertificateRevocationList": {CreateOnly: []string{"caref", "method", "text"}},
+	"AuthServer":                key("name"),
+	"BINDAccessList":            key("name"),
+	"BINDZone":                  key("name"),
+	"DHCPServer":                key("id"),
+	"DHCPServerCustomOption":    key("number"),
+	"DHCPServerStaticMapping":   key("mac"),
+	"FirewallAlias":             key("name"),
 	"FirewallRule": {
 		Key:        []string{"tracker"},
 		CreateOnly: []string{"floating"},

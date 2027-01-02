@@ -55,14 +55,15 @@ type model struct {
 }
 
 // Derive maps every model of the spec to a resource, or to nothing, by the
-// rule in ADR 0002 and the Keys in declared.
-func Derive(doc *v3.Document, declared map[string]Declaration) ([]Resource, error) {
+// rule in ADR 0002 and the Keys in declared. It also returns the models that
+// pass the rule but have no Key.
+func Derive(doc *v3.Document, declared map[string]Declaration) (out []Resource, unkeyed []string, err error) {
 	models := map[string]*model{}
 	for path, item := range doc.Paths.PathItems.FromOldest() {
 		for method, op := range item.GetOperations().FromOldest() {
 			d := details.FindStringSubmatch(op.Description)
 			if d == nil {
-				return nil, fmt.Errorf("%s %s: no Details block in the description", strings.ToUpper(method), path)
+				return nil, nil, fmt.Errorf("%s %s: no Details block in the description", strings.ToUpper(method), path)
 			}
 			m := models[d[2]]
 			if m == nil {
@@ -75,7 +76,7 @@ func Derive(doc *v3.Document, declared map[string]Declaration) ([]Resource, erro
 				continue
 			}
 			if m.singular != "" && m.singular != path {
-				return nil, fmt.Errorf("model %s has two Singular endpoints, %s and %s", d[2], m.singular, path)
+				return nil, nil, fmt.Errorf("model %s has two Singular endpoints, %s and %s", d[2], m.singular, path)
 			}
 			m.singular = path
 			m.methods = append(m.methods, method)
@@ -85,13 +86,15 @@ func Derive(doc *v3.Document, declared map[string]Declaration) ([]Resource, erro
 		}
 	}
 
-	var out []Resource
 	for name, m := range models {
-		if r, ok := derive(name, m, declared[name]); ok {
+		if r, ok := derive(name, m, declared[name]); ok && r.Key == nil && !r.Singleton {
+			unkeyed = append(unkeyed, name)
+		} else if ok {
 			out = append(out, r)
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	slices.Sort(unkeyed)
 
 	for _, child := range out {
 		for i, parent := range out {
@@ -100,7 +103,7 @@ func Derive(doc *v3.Document, declared map[string]Declaration) ([]Resource, erro
 			}
 		}
 	}
-	return out, nil
+	return out, unkeyed, nil
 }
 
 func derive(name string, m *model, d Declaration) (Resource, bool) {
@@ -137,7 +140,7 @@ func derive(name string, m *model, d Declaration) (Resource, bool) {
 	if _, ok := fields["parent_id"]; ok && r.Key != nil {
 		r.Key = append([]string{"parent_id"}, r.Key...)
 	}
-	return r, r.Key != nil
+	return r, true
 }
 
 func requestBody(op *v3.Operation) *base.Schema {
@@ -185,19 +188,18 @@ func embedding(doc *v3.Document, parent, child string) []string {
 	return out
 }
 
-// Read derives the resources of the spec at path.
-func Read(path string) ([]Resource, error) {
+func Read(path string) ([]Resource, []string, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	doc, err := libopenapi.NewDocument(data)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	model, err := doc.BuildV3Model()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	return Derive(&model.Model, Declared)
 }
