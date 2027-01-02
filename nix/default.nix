@@ -47,6 +47,7 @@ buildGoApplication {
 
   passthru = {
     inherit
+      openapi
       schemaFile
       spec
       src
